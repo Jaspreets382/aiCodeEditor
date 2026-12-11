@@ -1,75 +1,92 @@
-# React + TypeScript + Vite
+# FreeCode Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+FreeCode Studio is a macOS desktop coding environment that combines a project
+explorer, code editor, developer terminal, and a Claude Code assistant in one
+application. The assistant can inspect the selected project and request
+approval before making file changes or running commands.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Open a local project and browse its files.
+- Edit and save files in the Monaco-based editor, with multiple open tabs.
+- Chat with Claude Code, view streamed responses, stop a response, and revisit
+  saved chats.
+- Let Claude inspect project files and the editor's open tabs, and open or
+  close files in the editor.
+- Review proposed file creation, edits, and deletions before approving them.
+- Review each AI-requested command before it runs. View command output, status,
+  and exit code in the AI Commands panel.
+- Use the separate interactive Developer Terminal for normal shell work.
+- Open HTTP and HTTPS links in assistant responses.
 
-## React Compiler
+## Requirements
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- macOS. The packaged build currently targets Apple Silicon (ARM64).
+- Node.js and npm.
+- Claude Code installed and available as `claude` in Terminal.
+- A FreeLLMAPI unified API key for Claude Code requests.
 
-## Expanding the ESLint configuration
+## Run locally
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+git clone https://github.com/Jaspreets382/aiCodeEditor.git
+cd aiCodeEditor
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+In the app, open a project folder and start Claude Code. The first time a
+session needs the FreeLLMAPI key, the app prompts for it. The key is stored
+encrypted using Electron's secure storage and is not exposed to the renderer.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Build
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Build the renderer and check TypeScript:
 
+```sh
+npm run build
 ```
+
+Create a macOS ARM64 DMG:
+
+```sh
+npm run dist
+```
+
+The DMG is written to `release/`. The package build rebuilds the native
+`node-pty` dependency as part of the install/build process.
+
+## AI tool approvals and project access
+
+Claude's file tools operate on the currently selected project. File paths are
+validated by the Electron main process; file operations are restricted to the
+project and reject traversal or symlink escapes. Creating, editing, or
+deleting a file requires approval in the app.
+
+AI-requested commands also require approval. The app shows the program,
+arguments, working directory, and timeout before execution. Commands run
+without passing the request through a shell, but they are **not** a complete
+operating-system sandbox and may still access other files or the network.
+Review each command carefully before approving it.
+
+FreeCode Studio's saved chat history is separate from Claude Code's own
+transcripts. Deleting a chat removes it from FreeCode Studio; it does not
+delete Claude Code's transcript files.
+
+## Project layout
+
+```text
+electron/
+  main.cjs                 Electron main process and IPC
+  preload.cjs              Narrow, context-isolated renderer API
+  claude-session.cjs       Claude Code process and streaming session
+  ide-mcp-server.cjs       Project-scoped IDE tools and approvals
+src/
+  App.tsx                  Main application UI
+  components/              Terminal and AI command views
+```
+
+## Technology
+
+Electron, React, TypeScript, Vite, Monaco Editor, xterm.js, and the Claude Code
+CLI configured through FreeLLMAPI.
